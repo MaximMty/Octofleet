@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { Fraunces, Inter } from 'next/font/google';
+
+const sans = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const serif = Fraunces({ subsets: ['latin'], variable: '--font-serif', axes: ['opsz'] });
 import { FleetProvider } from '@/context/FleetContext';
 
 export const metadata: Metadata = {
@@ -14,7 +18,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className={`dark ${sans.variable} ${serif.variable}`}>
       <body className="min-h-screen bg-[#060B16] text-slate-100 antialiased">
         <FleetProvider>{children}</FleetProvider>
       </body>

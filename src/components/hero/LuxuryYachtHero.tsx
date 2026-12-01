@@ -11,8 +11,6 @@ import {
   Maximize2,
   Minimize2,
   Moon,
-  Navigation,
-  ShieldCheck,
   Sun,
 } from 'lucide-react';
 
@@ -803,6 +801,13 @@ export default function LuxuryYachtHero() {
 
     // Animation loop state
     let rafId = 0;
+    let duskMix = 0;
+    let lastBlendWritten = -1;
+    const onAtmosphereBlend = (v: number) => {
+      if (Math.abs(v - lastBlendWritten) < 0.004) return;
+      lastBlendWritten = v;
+      heroSectionRef.current?.style.setProperty('--dusk', v.toFixed(3));
+    };
     const clock = new THREE.Clock();
     const currentCamPos = new THREE.Vector3(0, 2.75, 15.2);
     const currentLookAt = new THREE.Vector3(0, 0.55, 0);
@@ -931,6 +936,23 @@ export default function LuxuryYachtHero() {
         );
       }
 
+      // Whole-scene atmosphere blend (0 = midnight, 1 = golden dusk)
+      duskMix = THREE.MathUtils.damp(duskMix, isDusk ? 1 : 0, 3.0, dt);
+      const mixColor = (tmp: THREE.Color, a: number, b: number) =>
+        tmp.setHex(a).lerp(new THREE.Color(b), duskMix);
+      const fogCol = mixColor(new THREE.Color(), 0x030712, 0x3a1c14);
+      (scene.fog as THREE.FogExp2).color.copy(fogCol);
+      (scene.fog as THREE.FogExp2).density = 0.026 - duskMix * 0.008;
+      hemiLight.color.setHex(0x93c5fd).lerp(new THREE.Color(0xffc48a), duskMix);
+      hemiLight.groundColor.setHex(0x050b16).lerp(new THREE.Color(0x4a2310), duskMix);
+      hemiLight.intensity = 0.95 + duskMix * 0.35;
+      renderer.toneMappingExposure = 1.18 + duskMix * 0.12;
+      oceanMat.color.setHex(0x020914).lerp(new THREE.Color(0x3b1d1a), duskMix);
+      ledLensMat.color.setHex(0x22d3ee).lerp(new THREE.Color(0xffb366), duskMix);
+      warmDeckGlow.intensity = 1.2 + duskMix * 2.2;
+      jacuzziLight.color.setHex(0x22d3ee).lerp(new THREE.Color(0xffb366), duskMix);
+      onAtmosphereBlend(duskMix);
+
       // Per-frame Ocean Vertex Wave Displacement
       const posAttr = oceanGeo.attributes.position;
       const posArr = posAttr.array as Float32Array;
@@ -982,7 +1004,8 @@ export default function LuxuryYachtHero() {
   return (
     <section
       ref={heroSectionRef}
-      className="relative min-h-screen w-full overflow-hidden bg-[#030712] border-b border-slate-800/80 flex items-center"
+      className="relative min-h-screen w-full overflow-hidden border-b border-slate-800/80 flex items-center"
+      style={{ backgroundColor: 'color-mix(in srgb, #3a1c14 calc(var(--dusk) * 100%), #030712)' }}
     >
       {/* Full-Bleed Three.js WebGL Canvas Background */}
       <div
@@ -991,101 +1014,59 @@ export default function LuxuryYachtHero() {
         aria-label="Interactive 3D Superyacht WebGL Scene"
       />
 
+      <div
+        className="pointer-events-none absolute inset-0 z-[5]"
+        style={{ opacity: 'var(--dusk)', background: 'radial-gradient(ellipse 60% 50% at 75% 35%, rgba(255,150,70,0.45), rgba(255,100,60,0.12) 55%, transparent 75%)' }}
+        aria-hidden="true"
+      />
+
       {/* Smooth Dark Gradient Scrim Fading from Solid #030712 on the Left to Transparent on the Right */}
       <div
-        className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#030712] via-[#030712]/85 lg:via-[#030712]/55 to-transparent"
+        className="pointer-events-none absolute inset-0 z-10"
+        style={{ background: 'linear-gradient(to right, color-mix(in srgb, #3a1c14 calc(var(--dusk) * 100%), #030712) 0%, color-mix(in srgb, #3a1c14 calc(var(--dusk) * 100%), #030712) 8%, transparent 75%)', opacity: 0.8 }}
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 z-10 bg-gradient-to-t from-[#030712] to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 z-10"
+        style={{ background: 'linear-gradient(to top, color-mix(in srgb, #3a1c14 calc(var(--dusk) * 100%), #030712), transparent)' }}
         aria-hidden="true"
       />
 
       {/* Foreground Left-Aligned Content Grid */}
-      <div className="relative z-20 w-full max-w-7xl mx-auto px-6 lg:px-10 py-20 lg:py-24 pointer-events-none">
+      <div className="relative z-20 w-full max-w-7xl mx-auto px-6 lg:px-10 pt-36 pb-20 lg:pt-40 lg:pb-24 pointer-events-none">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Left-Aligned Column (lg:col-span-5) */}
           <div className="lg:col-span-5 pointer-events-auto">
-            {/* Subtle Monospace Kicker */}
-            <div className="inline-flex items-center gap-2.5 rounded-full bg-white/[0.04] backdrop-blur-md border border-white/10 px-3.5 py-1.5 text-[11px] font-mono uppercase tracking-[0.2em] text-[#dfb15b] mb-6">
-              <span className="h-2 w-2 rounded-full bg-[#dfb15b] shadow-[0_0_8px_#dfb15b]" />
-              OCTOFLEET // SUPERYACHT TELEMETRY &amp; SPEC OS
-            </div>
-
-            {/* High-Contrast Display Headline with Metallic Silver Gradient Accent */}
-            <h1 className="text-4xl sm:text-5xl xl:text-[3.4rem] font-bold tracking-tight text-white leading-[1.06]">
-              Complete Command of{' '}
-              <span className="bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
-                Your Vessel.
-              </span>
-            </h1>
-
-            {/* Concise 1–2 Sentence Subheadline */}
-            <p className="mt-5 text-base sm:text-lg text-slate-300/90 leading-relaxed">
-              OctoFleet unifies per-hull inventory compliance, SOLAS safety
-              thresholds, restock approvals, and conflict-safe Google Sheets
-              synchronization into one role-secured maritime platform.
+            <p className="text-xs uppercase tracking-[0.28em] text-[#dfb15b] mb-6">
+              Yacht inventory management
             </p>
 
-            {/* Primary Glowing Metallic-Gold Rimmed CTA + Translucent Glass Secondary Button */}
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <h1 className="font-serif text-5xl sm:text-6xl xl:text-7xl font-light tracking-tight text-white leading-[1.02]">
+              Every vessel,
+              <br />
+              <span className="italic text-[#e9cf9a]">always ready.</span>
+            </h1>
+
+            <p className="mt-7 max-w-md text-base sm:text-lg text-slate-300/85 leading-relaxed">
+              Track onboard stock against each yacht&apos;s specification,
+              approve restocks, and keep owners, masters and management
+              looking at the same numbers.
+            </p>
+
+            <div className="mt-10 flex flex-wrap items-center gap-6">
               <Link
                 href="/dashboard"
-                className="group inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-b from-[#dfb15b]/25 to-[#dfb15b]/10 border border-[#dfb15b]/80 px-6 py-3.5 text-sm font-bold text-white shadow-[0_0_25px_rgba(223,177,91,0.28)] hover:shadow-[0_0_35px_rgba(223,177,91,0.48)] hover:bg-[#dfb15b]/30 transition-all"
+                className="group inline-flex items-center gap-2.5 rounded-full bg-[#e9cf9a] px-7 py-3.5 text-sm font-medium text-[#0b1220] hover:bg-white transition-colors"
               >
-                <span className="text-[#f7d996] group-hover:text-white transition-colors">
-                  Access Command Deck
-                </span>
-                <ArrowRight className="h-4 w-4 text-[#dfb15b] group-hover:translate-x-0.5 transition-transform" />
+                Open dashboard
+                <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
               </Link>
-
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 rounded-xl backdrop-blur-md bg-white/[0.05] border border-white/15 px-5 py-3.5 text-sm font-semibold text-slate-200 hover:bg-white/[0.1] hover:border-white/25 transition-all"
+                className="text-sm font-medium text-slate-200 underline underline-offset-8 decoration-white/25 hover:decoration-white transition-colors"
               >
-                Switch Role / Sign In
+                Sign in
               </Link>
-            </div>
-
-            {/* Two Compact Frosted-Glass Live Telemetry Cards */}
-            <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {/* Telemetry Card 1 */}
-              <div className="rounded-xl backdrop-blur-md bg-white/[0.04] border border-white/10 p-4">
-                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                  <span className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                    SOLAS &amp; SPEC SYNC
-                  </span>
-                  <span className="text-emerald-400">LIVE</span>
-                </div>
-                <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
-                  <span className="text-2xl font-bold text-white">99.4%</span>
-                  <span className="text-xs text-cyan-300">0 CRITICAL GAPS</span>
-                </div>
-                <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums">
-                  <span>RLS ISOLATION</span>
-                  <span className="text-slate-200">3-TIER VERIFIED</span>
-                </div>
-              </div>
-
-              {/* Telemetry Card 2 */}
-              <div className="rounded-xl backdrop-blur-md bg-white/[0.04] border border-white/10 p-4">
-                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                  <span className="flex items-center gap-1.5">
-                    <Navigation className="h-3.5 w-3.5 text-cyan-400" />
-                    HULL TELEMETRY
-                  </span>
-                  <span className="text-[#dfb15b]">HDG 045°</span>
-                </div>
-                <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
-                  <span className="text-2xl font-bold text-white">18.6 KN</span>
-                  <span className="text-xs text-slate-300">DRAFT 3.8M</span>
-                </div>
-                <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums">
-                  <span>SHEETS BRIDGE</span>
-                  <span className="text-emerald-400">SYNCED · 12MS</span>
-                </div>
-              </div>
             </div>
           </div>
 
