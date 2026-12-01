@@ -136,6 +136,11 @@ export default function LuxuryYachtHero() {
   const [atmosphere, setAtmosphere] = useState<AtmosphereMode>('midnight');
   const [dockCollapsed, setDockCollapsed] = useState(false);
 
+  // Start with the controls minimised on phones
+  useEffect(() => {
+    if (window.innerWidth < 640) setDockCollapsed(true);
+  }, []);
+
   // Refs for mutable state read inside the requestAnimationFrame loop
   const presetRef = useRef<CameraPreset>('quarter');
   const atmosphereRef = useRef<AtmosphereMode>('midnight');
@@ -821,6 +826,9 @@ export default function LuxuryYachtHero() {
       pointer.y = THREE.MathUtils.damp(pointer.y, pointer.targetY, 4.5, dt);
 
       const isDesktop = container.clientWidth >= 1024;
+      // Narrow (portrait) viewports: pull the camera back so the whole yacht fits
+      const aspect = container.clientWidth / Math.max(1, container.clientHeight);
+      const viewZoom = THREE.MathUtils.clamp(1.3 / aspect, 1, 2.6);
       const desktopXShift = isDesktop ? 2.15 : 0.0;
       yachtGroup.position.x = THREE.MathUtils.damp(
         yachtGroup.position.x,
@@ -889,9 +897,9 @@ export default function LuxuryYachtHero() {
         baseCamZ = 4.2;
       }
 
-      const targetCamX = baseCamX + pointer.x * 0.45;
-      const targetCamY = baseCamY + pointer.y * 0.3;
-      const targetCamZ = baseCamZ;
+      const targetCamX = (baseCamX + pointer.x * 0.45) * viewZoom;
+      const targetCamY = (baseCamY + pointer.y * 0.3) * viewZoom;
+      const targetCamZ = baseCamZ * viewZoom;
 
       currentCamPos.x = THREE.MathUtils.damp(currentCamPos.x, targetCamX, 4.2, dt);
       currentCamPos.y = THREE.MathUtils.damp(currentCamPos.y, targetCamY, 4.2, dt);
@@ -899,7 +907,7 @@ export default function LuxuryYachtHero() {
       camera.position.copy(currentCamPos);
 
       const lookTargetX = isDesktop ? 0.35 : 0.0;
-      const lookTargetY = 0.65;
+      const lookTargetY = 0.65 + (isDesktop ? 0 : (viewZoom - 1) * 1.6);
       currentLookAt.x = THREE.MathUtils.damp(currentLookAt.x, lookTargetX, 4.5, dt);
       currentLookAt.y = THREE.MathUtils.damp(currentLookAt.y, lookTargetY, 4.5, dt);
       currentLookAt.z = THREE.MathUtils.damp(currentLookAt.z, 0, 4.5, dt);
@@ -942,7 +950,7 @@ export default function LuxuryYachtHero() {
         tmp.setHex(a).lerp(new THREE.Color(b), duskMix);
       const fogCol = mixColor(new THREE.Color(), 0x030712, 0x3a1c14);
       (scene.fog as THREE.FogExp2).color.copy(fogCol);
-      (scene.fog as THREE.FogExp2).density = 0.026 - duskMix * 0.008;
+      (scene.fog as THREE.FogExp2).density = (0.026 - duskMix * 0.008) / viewZoom;
       hemiLight.color.setHex(0x93c5fd).lerp(new THREE.Color(0xffc48a), duskMix);
       hemiLight.groundColor.setHex(0x050b16).lerp(new THREE.Color(0x4a2310), duskMix);
       hemiLight.intensity = 0.95 + duskMix * 0.35;
@@ -1077,13 +1085,17 @@ export default function LuxuryYachtHero() {
 
       {/* Collapsible Bottom-Right Floating Glass Viewport Controls Dock */}
       <div className="
-        absolute bottom-6 right-6 z-30
+        absolute bottom-3 right-3 sm:bottom-6 sm:right-6 z-30
         rounded-2xl backdrop-blur-md bg-slate-950/75 border border-white/10
         shadow-[0_12px_40px_rgba(0,0,0,0.65)] p-2.5
         transition-all duration-200
       ">
         <div className="flex items-center justify-between gap-3 px-1.5">
-          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-slate-300">
+          <div
+            className={`items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-slate-300 ${
+              dockCollapsed ? 'hidden sm:flex' : 'flex'
+            }`}
+          >
             <Compass className="h-3.5 w-3.5 text-[#dfb15b]" />
             <span>VIEWPORT OPTICS</span>
           </div>
